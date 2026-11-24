@@ -1,2 +1,0 @@
-sample,group,short_reads_1,short_reads_2,long_reads_platform,long_reads
-sample1,0,,,OXFORD_NANOPORE,reads/sample1_ont.fastq.gz

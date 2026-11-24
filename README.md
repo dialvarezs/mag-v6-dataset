@@ -38,7 +38,6 @@ Single-end tests read only one file per sample, so they get their own reads at t
 | `record_to_genome.tsv`                     | Ground truth: reference record to genome                   |
 | `md5sums.txt`                              | Checksums of the reads                                     |
 | `databases/cat/synthetic_cat.tar.gz`       | CAT_pack database (see below)                              |
-| `samplesheets/*.csv`                       | mag samplesheets, with paths relative to this directory    |
 | `refs/*.fa`                                | Reference genomes the reads were simulated from            |
 | `ont_model.fastq.gz`                       | Real Nanopore reads that readfaker learns its model from   |
 
