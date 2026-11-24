@@ -1,0 +1,19 @@
+[workspace]
+name = "mag-synthetic-dataset"
+channels = ["conda-forge", "bioconda"]
+platforms = ["linux-64"]
+
+[dependencies]
+insilicoseq = "==2.0.1"
+seqkit = "==2.14.0"
+samtools = "==1.25"
+cat = "==6.0.1"
+curl = "*"
+unzip = "*"
+python = "*"
+rust = "*"   # readfaker 0.4.0 is not yet in Bioconda, so it is built from source
+
+[tasks]
+install-readfaker = "cargo install --locked --git https://github.com/dialvarezs/readfaker --tag v0.4.0 --root $CONDA_PREFIX"
+generate = { cmd = "./generate.sh out ont_model.fastq.gz", env = { SHORT_SCALE = "0.25", SINGLE_SCALE = "0.5", LONG_SCALE = "0.5", SEED = "1" }, depends-on = ["install-readfaker"] }
+build-cat-db = "./build_cat_db.sh catdb"

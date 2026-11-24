@@ -48,10 +48,10 @@ Nanopore reads have an `XO:Z:<genome>_<record>:<start>-<end>:<strand>` comment w
 
 ## How it was generated
 
-Tools:
+Tools, all installed by [pixi](https://pixi.sh) from [`pixi.toml`](pixi.toml):
 
 - [InSilicoSeq](https://github.com/HadrienG/InSilicoSeq) 2.0.1, HiSeq error model (SPAdes 4.1.0 hangs in read error correction on reads from the NovaSeq model)
-- [readfaker](https://github.com/dialvarezs/readfaker) 0.4.0, not yet in Bioconda: `cargo install --git https://github.com/dialvarezs/readfaker --tag v0.4.0`
+- [readfaker](https://github.com/dialvarezs/readfaker) 0.4.0, built from source by the `install-readfaker` task, as it is not yet in Bioconda
 - seqkit 2.14.0, samtools 1.25
 - CAT_pack 6.0.1 (same version as the nf-core module)
 
@@ -69,8 +69,8 @@ The resulting `ont_model.fastq.gz` is included next to this README, so the steps
 Then:
 
 ```bash
-SHORT_SCALE=0.25 SINGLE_SCALE=0.5 LONG_SCALE=0.5 SEED=1 ./generate.sh out ont_model.fastq.gz
-./build_cat_db.sh catdb
+pixi run generate       # SHORT_SCALE=0.25 SINGLE_SCALE=0.5 LONG_SCALE=0.5 SEED=1 ./generate.sh out ont_model.fastq.gz
+pixi run build-cat-db   # ./build_cat_db.sh catdb
 ```
 
 `generate.sh` downloads the genomes, builds per-record coverage tables, simulates Illumina reads with InSilicoSeq and Nanopore reads with readfaker, and writes the ground truth and checksums.
