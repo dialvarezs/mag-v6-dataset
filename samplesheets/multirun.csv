@@ -1,0 +1,4 @@
+sample,run,group,short_reads_platform,short_reads_1,short_reads_2,long_reads
+sample1,1,0,ILLUMINA,reads/sample1_run1_R1.fastq.gz,reads/sample1_run1_R2.fastq.gz,
+sample1,2,0,ILLUMINA,reads/sample1_run2_R1.fastq.gz,reads/sample1_run2_R2.fastq.gz,
+sample2,0,0,ILLUMINA,reads/sample2_R1.fastq.gz,reads/sample2_R2.fastq.gz,

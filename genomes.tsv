@@ -1,0 +1,6 @@
+genome	accession	organism	domain
+aquifex	GCF_000008625.1	Aquifex aeolicus VF5	Bacteria
+chlamydia	GCF_000008725.1	Chlamydia trachomatis D/UW-3/CX	Bacteria
+tropheryma	GCF_000007485.1	Tropheryma whipplei str. Twist	Bacteria
+treponema	GCF_000008605.1	Treponema pallidum subsp. pallidum str. Nichols	Bacteria
+rickettsia	GCF_000195735.1	Rickettsia prowazekii str. Madrid E	Bacteria

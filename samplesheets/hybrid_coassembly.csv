@@ -1,0 +1,3 @@
+sample,group,short_reads_platform,short_reads_1,short_reads_2,long_reads_platform,long_reads
+sample1,0,ILLUMINA,reads/sample1_R1.fastq.gz,reads/sample1_R2.fastq.gz,OXFORD_NANOPORE,reads/sample1_ont.fastq.gz
+sample2,0,ILLUMINA,reads/sample2_R1.fastq.gz,reads/sample2_R2.fastq.gz,OXFORD_NANOPORE,reads/sample2_ont.fastq.gz

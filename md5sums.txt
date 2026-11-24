@@ -1,0 +1,12 @@
+2f4ec775bcf830047bc8b027401c7243  ./sample1_ont.fastq.gz
+d6747414c6faba3f5d3adc80bc581d10  ./sample1_R1.fastq.gz
+a6c3008d666724e30523546563d1dd66  ./sample1_R2.fastq.gz
+1840053c72152b128050e1daea0794e3  ./sample1_run1_R1.fastq.gz
+8612c1e545a71876371cd8cf5acaf0d0  ./sample1_run1_R2.fastq.gz
+f7aba349e49c13042c89d8a1b4e70738  ./sample1_run2_R1.fastq.gz
+a4f30b8009dcb8966faf899247162ca9  ./sample1_run2_R2.fastq.gz
+4a3134c903b7cdbdf6a88b84fd7d33f1  ./sample1_se.fastq.gz
+ca76edf5b0bf4d802c3d7bff4d914ce0  ./sample2_ont.fastq.gz
+88d2c3f8f015b3b11ddbc274ab212ecf  ./sample2_R1.fastq.gz
+adda1fd84a1a4f56dc2cad86b3cc4e1b  ./sample2_R2.fastq.gz
+8dac9478e5b6507861cd213e1e060826  ./sample2_se.fastq.gz
