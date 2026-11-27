@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-"""Generate the synthetic nf-core/mag test dataset. See README.md for details.
+"""Generate the synthetic nf-core/mag test dataset. See README.md for details."""
 
-Usage: generate.py <outdir>   (inputs are read from ../input)
-"""
-
+import argparse
 import csv
 import gzip
 import hashlib
@@ -11,12 +9,10 @@ import io
 import os
 import shutil
 import subprocess
-import sys
 import urllib.request
 import zipfile
 from pathlib import Path
 
-INPUT = Path(__file__).resolve().parent.parent / "input"
 SEED = 1
 # Mean coverage of each read type = coverage.tsv x this factor
 SCALE = {"paired": 0.25, "single": 0.5, "ont": 0.5}
@@ -31,8 +27,10 @@ def fetch(url):
 
 def rename_records(fasta, prefix):
     """FASTA text with each header reduced to its ID and prefixed: >ID desc -> >prefix_ID"""
-    return "".join(f">{prefix}_{line[1:].split()[0]}\n" if line.startswith(">") else line
-                   for line in fasta.splitlines(keepends=True))
+    return "".join(
+        f">{prefix}_{line[1:].split()[0]}\n" if line.startswith(">") else line
+        for line in fasta.splitlines(keepends=True)
+    )
 
 
 def read_fastq(path):
@@ -40,7 +38,7 @@ def read_fastq(path):
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt") as f:
         lines = f.readlines()
-    return [lines[i:i + 4] for i in range(0, len(lines), 4)]
+    return [lines[i : i + 4] for i in range(0, len(lines), 4)]
 
 
 def write_gz(path, text):
@@ -50,36 +48,58 @@ def write_gz(path, text):
 
 def shuffle_to_gz(fastq, out):
     """seqkit shuffle, kept because the read order (and so the run halves) depends on its RNG"""
-    shuffled = subprocess.run(["seqkit", "shuffle", "-s", str(SEED), fastq], check=True,
-                              capture_output=True, text=True).stdout
+    shuffled = subprocess.run(
+        ["seqkit", "shuffle", "-s", str(SEED), fastq], check=True, capture_output=True, text=True
+    ).stdout
     write_gz(out, shuffled)
 
 
 def iss(coverage_file, output):
     # HiSeq error model: SPAdes 4.1.0 hangs in error correction on NovaSeq-model reads from ISS 2.0.1.
     # --cpus 1: ISS 2.0.1 crashes with --coverage_file and several cpus.
-    subprocess.run(["iss", "generate", "--genomes", "tmp/community.fa", "--coverage_file", coverage_file,
-                    "--model", "hiseq", "--seed", str(SEED), "--cpus", "1", "--output", output, "--quiet"],
-                   check=True)
+    subprocess.run(
+        [
+            "iss",
+            "generate",
+            "--genomes",
+            "tmp/community.fa",
+            "--coverage_file",
+            coverage_file,
+            "--model",
+            "hiseq",
+            "--seed",
+            str(SEED),
+            "--cpus",
+            "1",
+            "--output",
+            output,
+            "--quiet",
+        ],
+        check=True,
+    )
 
 
-def main(outdir):
+def main(outdir, genomes_tsv, coverage_tsv, model):
     outdir.mkdir(parents=True, exist_ok=True)
     for d in ("refs", "reads", "tmp"):
         (outdir / d).mkdir(exist_ok=True)
-    model = INPUT / "ont_model_sup_v5.2.0.fastq.gz"
-    with open(INPUT / "genomes.tsv") as f:
+    with open(genomes_tsv) as f:
         genomes = {row["genome"]: row["accession"] for row in csv.DictReader(f, delimiter="\t")}
-    with open(INPUT / "coverage.tsv") as f:
+    with open(coverage_tsv) as f:
         coverage = {row.pop("genome"): row for row in csv.DictReader(f, delimiter="\t")}
     samples = list(next(iter(coverage.values())))
     os.chdir(outdir)
 
     # 1. References: one FASTA per genome, records renamed to <genome>_<accession>
     for genome, accession in genomes.items():
-        archive = zipfile.ZipFile(io.BytesIO(fetch(f"{NCBI}/{accession}/download?include_annotation_type=GENOME_FASTA")))
-        [member] = [n for n in archive.namelist()
-                    if n.startswith(f"ncbi_dataset/data/{accession}/") and n.endswith("_genomic.fna")]
+        archive = zipfile.ZipFile(
+            io.BytesIO(fetch(f"{NCBI}/{accession}/download?include_annotation_type=GENOME_FASTA"))
+        )
+        [member] = [
+            n
+            for n in archive.namelist()
+            if n.startswith(f"ncbi_dataset/data/{accession}/") and n.endswith("_genomic.fna")
+        ]
         Path(f"refs/{genome}.fa").write_text(rename_records(archive.read(member).decode(), genome))
     Path("refs/host.fa").write_text(rename_records(fetch(HOST_URL).decode(), "host"))
 
@@ -120,8 +140,25 @@ def main(outdir):
         # 3. Nanopore reads; readfaker takes a read count, so derive it from the bases needed
         path, cov = record_coverage(sample, "ont")
         n = int(sum(record_length[r] * c for r, c in cov.items()) / mean_length)
-        subprocess.run(["readfaker", "-r", "tmp/community.fa", "-i", str(model), "-a", path, "-n", str(n),
-                        "-s", str(SEED), "--circular", "-o", f"tmp/{sample}_ont.fastq"], check=True)
+        subprocess.run(
+            [
+                "readfaker",
+                "-r",
+                "tmp/community.fa",
+                "-i",
+                str(model),
+                "-a",
+                path,
+                "-n",
+                str(n),
+                "-s",
+                str(SEED),
+                "--circular",
+                "-o",
+                f"tmp/{sample}_ont.fastq",
+            ],
+            check=True,
+        )
         write_gz(f"reads/{sample}_ont.fastq.gz", Path(f"tmp/{sample}_ont.fastq").read_text())
 
     # 4. Two sequencing runs of the first sample (its two halves) for multi-run tests. Listing the
@@ -133,10 +170,26 @@ def main(outdir):
         write_gz(f"reads/{first}_run1_R{r}.fastq.gz", "".join("".join(x) for x in records[:half]))
         write_gz(f"reads/{first}_run2_R{r}.fastq.gz", "".join("".join(x) for x in records[half:]))
 
-    Path("md5sums.txt").write_text("".join(f"{hashlib.md5(p.read_bytes()).hexdigest()}  ./{p.name}\n"
-                                           for p in sorted(Path("reads").glob("*.fastq.gz"))))
+    Path("md5sums.txt").write_text(
+        "".join(
+            f"{hashlib.md5(p.read_bytes()).hexdigest()}  ./{p.name}\n"
+            for p in sorted(Path("reads").glob("*.fastq.gz"))
+        )
+    )
     shutil.rmtree("tmp")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--genomes", type=Path, required=True, help="TSV of genomes and their RefSeq accessions"
+    )
+    parser.add_argument(
+        "--coverage", type=Path, required=True, help="TSV of relative coverage of each genome per sample"
+    )
+    parser.add_argument(
+        "--ont-model", type=Path, required=True, help="real Nanopore reads for readfaker's model"
+    )
+    parser.add_argument("--outdir", type=Path, required=True, help="output directory")
+    args = parser.parse_args()
+    main(args.outdir.resolve(), args.genomes.resolve(), args.coverage.resolve(), args.ont_model.resolve())

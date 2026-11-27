@@ -1,22 +1,18 @@
 #!/usr/bin/env python3
 """Build a small CAT_pack database from the proteins of the genomes in genomes.tsv, plus an
-archaeon and a phage that are not in the community.
+archaeon and a phage that are not in the community."""
 
-Usage: build_cat_db.py <workdir> <out.tar.gz>   (inputs are read from ../input)
-"""
-
+import argparse
 import csv
 import io
 import json
 import shutil
 import subprocess
-import sys
 import tarfile
 import urllib.request
 import zipfile
 from pathlib import Path
 
-INPUT = Path(__file__).resolve().parent.parent / "input"
 NCBI = "https://api.ncbi.nlm.nih.gov/datasets/v2/genome/accession"
 TAXDUMP_URL = "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz"
 # Nanoarchaeum equitans and phage phiX174 give root and "cellular organisms" several children,
@@ -24,25 +20,28 @@ TAXDUMP_URL = "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz"
 EXTRA = ["GCF_000008085.1", "GCF_000819615.1"]
 
 
-def fetch(url):
-    with urllib.request.urlopen(url) as response:
-        return response.read()
-
-
-def main(work, out):
+def main(work, out, genomes_tsv):
     (work / "input").mkdir(parents=True, exist_ok=True)
     if not (work / "nodes.dmp").exists():
         with tarfile.open(fileobj=io.BytesIO(fetch(TAXDUMP_URL))) as tar:
-            tar.extractall(work, members=[tar.getmember("nodes.dmp"), tar.getmember("names.dmp")], filter="data")
+            tar.extractall(
+                work, members=[tar.getmember("nodes.dmp"), tar.getmember("names.dmp")], filter="data"
+            )
 
     # Proteins of each genome; every protein is assigned to its genome's taxid
-    with open(INPUT / "genomes.tsv") as f:
+    with open(genomes_tsv) as f:
         accessions = [row["accession"] for row in csv.DictReader(f, delimiter="\t")] + EXTRA
     proteins, acc2taxid = [], ["accession\taccession.version\ttaxid\tgi\n"]
     for accession in accessions:
-        taxid = str(json.loads(fetch(f"{NCBI}/{accession}/dataset_report"))["reports"][0]["organism"]["tax_id"])
-        archive = zipfile.ZipFile(io.BytesIO(fetch(f"{NCBI}/{accession}/download?include_annotation_type=PROT_FASTA")))
-        for line in archive.read(f"ncbi_dataset/data/{accession}/protein.faa").decode().splitlines(keepends=True):
+        taxid = str(
+            json.loads(fetch(f"{NCBI}/{accession}/dataset_report"))["reports"][0]["organism"]["tax_id"]
+        )
+        archive = zipfile.ZipFile(
+            io.BytesIO(fetch(f"{NCBI}/{accession}/download?include_annotation_type=PROT_FASTA"))
+        )
+        for line in (
+            archive.read(f"ncbi_dataset/data/{accession}/protein.faa").decode().splitlines(keepends=True)
+        ):
             if line.startswith(">"):
                 protein = line[1:].split()[0]
                 line = f">{protein}\n"
@@ -62,18 +61,54 @@ def main(work, out):
             keep.add(taxid)
             taxid = parent[taxid]
     (work / "input/nodes.dmp").write_text("".join(rows[t] for t in sorted(keep, key=int)))
-    (work / "input/names.dmp").write_text("".join(line for line in open(work / "names.dmp")
-                                                  if line.split("\t|\t")[0] in keep and "scientific name" in line))
+    (work / "input/names.dmp").write_text(
+        "".join(
+            line
+            for line in open(work / "names.dmp")
+            if line.split("\t|\t")[0] in keep and "scientific name" in line
+        )
+    )
 
     # CAT_pack writes synthetic_cat/{db,tax}, the layout mag expects inside the tarball
     shutil.rmtree(work / "synthetic_cat", ignore_errors=True)
-    subprocess.run(["CAT_pack", "prepare", "--db_fasta", "input/proteins.faa", "--acc2tax", "input/prot.accession2taxid",
-                    "--names", "input/names.dmp", "--nodes", "input/nodes.dmp",
-                    "--db_dir", "synthetic_cat", "--common_prefix", "synthetic_cat"], check=True, cwd=work)
+    subprocess.run(
+        [
+            "CAT_pack",
+            "prepare",
+            "--db_fasta",
+            "input/proteins.faa",
+            "--acc2tax",
+            "input/prot.accession2taxid",
+            "--names",
+            "input/names.dmp",
+            "--nodes",
+            "input/nodes.dmp",
+            "--db_dir",
+            "synthetic_cat",
+            "--common_prefix",
+            "synthetic_cat",
+        ],
+        check=True,
+        cwd=work,
+    )
     out.parent.mkdir(parents=True, exist_ok=True)
     with tarfile.open(out, "w:gz") as tar:
         tar.add(work / "synthetic_cat", arcname="synthetic_cat")
 
 
+def fetch(url):
+    with urllib.request.urlopen(url) as response:
+        return response.read()
+
+
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--genomes", type=Path, required=True, help="TSV of genomes and their RefSeq accessions"
+    )
+    parser.add_argument(
+        "--workdir", type=Path, required=True, help="working directory; keeps the NCBI taxonomy between runs"
+    )
+    parser.add_argument("--out", type=Path, required=True, help="output tarball (.tar.gz)")
+    args = parser.parse_args()
+    main(args.workdir.resolve(), args.out.resolve(), args.genomes.resolve())

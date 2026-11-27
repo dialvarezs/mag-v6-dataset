@@ -9,8 +9,11 @@ seqkit = "==2.14.0"
 samtools = "==1.25"
 cat = "==6.0.1"
 readfaker = "==0.4.0"
-python = "3.15"
+python = "*"
 
 [tasks]
-generate = "python scripts/generate.py results"
-build-cat-db = "python scripts/build_cat_db.py work/catdb results/databases/cat/synthetic_cat.tar.gz"
+generate = """python scripts/generate.py \
+    --genomes input/genomes.tsv --coverage input/coverage.tsv \
+    --ont-model input/ont_model_sup_v5.2.0.fastq.gz --outdir results"""
+build-cat-db = """python scripts/build_cat_db.py \
+    --genomes input/genomes.tsv --workdir work/catdb --out results/databases/cat/synthetic_cat.tar.gz"""
