@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
 """Build a small CAT_pack database from the proteins of the genomes in genomes.tsv, plus an
 archaeon and a phage that are not in the community."""
 
@@ -31,17 +31,17 @@ def main(work: Path, out: Path, genomes_tsv: Path) -> None:
     # Proteins of each genome; every protein is assigned to its genome's taxid
     with open(genomes_tsv) as f:
         accessions = [row["accession"] for row in csv.DictReader(f, delimiter="\t")] + EXTRA
-    proteins, acc2taxid = [], [("accession", "accession.version", "taxid", "gi")]
+    proteins, acc2taxid, taxids = [], [("accession", "accession.version", "taxid", "gi")], set()
     for accession in accessions:
         taxid = str(
             json.loads(fetch(f"{NCBI}/{accession}/dataset_report"))["reports"][0]["organism"]["tax_id"]
         )
+        taxids.add(taxid)
         archive = zipfile.ZipFile(
             io.BytesIO(fetch(f"{NCBI}/{accession}/download?include_annotation_type=PROT_FASTA"))
         )
-        for line in (
-            archive.read(f"ncbi_dataset/data/{accession}/protein.faa").decode().splitlines(keepends=True)
-        ):
+        faa = archive.read(f"ncbi_dataset/data/{accession}/protein.faa").decode()
+        for line in faa.splitlines(keepends=True):
             if line.startswith(">"):
                 protein = line[1:].split()[0]
                 line = f">{protein}\n"
@@ -53,22 +53,21 @@ def main(work: Path, out: Path, genomes_tsv: Path) -> None:
 
     # Keep only the taxonomy nodes on the lineages of the genomes
     parent, rows = {}, {}
-    for line in open(work / "nodes.dmp"):
-        fields = line.split("\t|\t")
-        parent[fields[0]], rows[fields[0]] = fields[1], line
+    with open(work / "nodes.dmp") as f:
+        for line in f:
+            taxid, parent_id = line.split("\t|\t")[:2]
+            parent[taxid] = parent_id
+            rows[taxid] = line
     keep = set()
-    for taxid in {row[2] for row in acc2taxid[1:]}:
-        while taxid not in keep:
+    for taxid in taxids:
+        while taxid not in keep:  # ends at the root, which is its own parent
             keep.add(taxid)
             taxid = parent[taxid]
     (work / "input/nodes.dmp").write_text("".join(rows[t] for t in sorted(keep, key=int)))
-    (work / "input/names.dmp").write_text(
-        "".join(
-            line
-            for line in open(work / "names.dmp")
-            if line.split("\t|\t")[0] in keep and "scientific name" in line
+    with open(work / "names.dmp") as f:
+        (work / "input/names.dmp").write_text(
+            "".join(line for line in f if line.split("\t|\t")[0] in keep and "scientific name" in line)
         )
-    )
 
     # CAT_pack writes synthetic_cat/{db,tax}, the layout mag expects inside the tarball
     shutil.rmtree(work / "synthetic_cat", ignore_errors=True)
@@ -93,8 +92,7 @@ def main(work: Path, out: Path, genomes_tsv: Path) -> None:
 
 def fetch(url: str) -> bytes:
     with urllib.request.urlopen(url) as response:
-        data: bytes = response.read()  # urlopen is typed as returning Any
-    return data
+        return response.read()
 
 
 if __name__ == "__main__":
@@ -107,4 +105,4 @@ if __name__ == "__main__":
     )
     parser.add_argument("--out", type=Path, required=True, help="output tarball (.tar.gz)")
     args = parser.parse_args()
-    main(args.workdir.resolve(), args.out.resolve(), args.genomes.resolve())
+    main(args.workdir, args.out, args.genomes)

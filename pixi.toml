@@ -10,6 +10,7 @@ samtools = "==1.25"
 cat = "==6.0.1"
 readfaker = "==0.4.0"
 python = "*"
+biopython = ">=1.88,<2"
 
 [tasks]
 generate = """python scripts/generate.py \
