@@ -49,7 +49,7 @@ def write_gz(path, text):
 def shuffle_to_gz(fastq, out):
     """seqkit shuffle, kept because the read order (and so the run halves) depends on its RNG"""
     shuffled = subprocess.run(
-        ["seqkit", "shuffle", "-s", str(SEED), fastq], check=True, capture_output=True, text=True
+        ["seqkit", "shuffle", f"--rand-seed={SEED}", fastq], check=True, capture_output=True, text=True
     ).stdout
     write_gz(out, shuffled)
 
@@ -61,18 +61,12 @@ def iss(coverage_file, output):
         [
             "iss",
             "generate",
-            "--genomes",
-            "tmp/community.fa",
-            "--coverage_file",
-            coverage_file,
-            "--model",
-            "hiseq",
-            "--seed",
-            str(SEED),
-            "--cpus",
-            "1",
-            "--output",
-            output,
+            "--genomes=tmp/community.fa",
+            f"--coverage_file={coverage_file}",
+            "--model=hiseq",
+            f"--seed={SEED}",
+            "--cpus=1",
+            f"--output={output}",
             "--quiet",
         ],
         check=True,
@@ -143,19 +137,13 @@ def main(outdir, genomes_tsv, coverage_tsv, model):
         subprocess.run(
             [
                 "readfaker",
-                "-r",
-                "tmp/community.fa",
-                "-i",
-                str(model),
-                "-a",
-                path,
-                "-n",
-                str(n),
-                "-s",
-                str(SEED),
+                "--reference=tmp/community.fa",
+                f"--input={model}",
+                f"--abundance={path}",
+                f"--num-reads={n}",
+                f"--seed={SEED}",
                 "--circular",
-                "-o",
-                f"tmp/{sample}_ont.fastq",
+                f"--output=tmp/{sample}_ont.fastq",
             ],
             check=True,
         )
