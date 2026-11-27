@@ -13,7 +13,11 @@ python = "*"
 
 [tasks]
 generate = """python scripts/generate.py \
-    --genomes input/genomes.tsv --coverage input/coverage.tsv \
-    --ont-model input/ont_model_sup_v5.2.0.fastq.gz --outdir results"""
+    --genomes input/genomes.tsv \
+	--coverage input/coverage.tsv \
+    --ont-model input/ont_model_sup_v5.2.0.fastq.gz \
+	--outdir results"""
 build-cat-db = """python scripts/build_cat_db.py \
-    --genomes input/genomes.tsv --workdir work/catdb --out results/databases/cat/synthetic_cat.tar.gz"""
+    --genomes input/genomes.tsv \
+	--workdir work/catdb \
+	--out results/databases/cat/synthetic_cat.tar.gz"""
