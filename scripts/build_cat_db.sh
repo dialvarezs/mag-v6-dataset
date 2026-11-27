@@ -5,7 +5,7 @@
 set -euo pipefail
 
 WORK=$1
-HERE=$(cd "$(dirname "$0")" && pwd)
+IN=$(cd "$(dirname "$0")/../input" && pwd)
 mkdir -p "$WORK/input" && cd "$WORK"
 
 [[ -s nodes.dmp ]] || {
@@ -15,7 +15,7 @@ mkdir -p "$WORK/input" && cd "$WORK"
 
 # Nanoarchaeum equitans and phage phiX174 give root and "cellular organisms" several children,
 # as in a full database; CAT_pack 6.0.1 crashes on lineages with no such ancestor.
-{ tail -n +2 "$HERE/genomes.tsv" | cut -f2; printf 'GCF_000008085.1\nGCF_000819615.1\n'; } > input/accessions.txt
+{ tail -n +2 "$IN/genomes.tsv" | cut -f2; printf 'GCF_000008085.1\nGCF_000819615.1\n'; } > input/accessions.txt
 datasets download genome accession --inputfile input/accessions.txt --include protein --filename input/proteins.zip
 datasets summary genome accession --inputfile input/accessions.txt --as-json-lines |
     dataformat tsv genome --fields accession,organism-tax-id --elide-header > input/taxids.tsv

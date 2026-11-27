@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Generates the synthetic nf-core/mag test dataset. See README.md for details.
-# Usage: generate.sh <outdir> <ont_model.fastq.gz>
+# Usage: generate.sh <outdir>   (inputs are read from ../input)
 set -euo pipefail
 
 OUTDIR=$1
-ONT_MODEL=$(realpath "$2")   # absolute, since the script changes into OUTDIR
-HERE=$(cd "$(dirname "$0")" && pwd)
+IN=$(cd "$(dirname "$0")/../input" && pwd)
 SEED=1
 # Mean coverage of each read type = coverage.tsv x this factor
 declare -A SCALE=([paired]=0.25 [single]=0.5 [ont]=0.5)
@@ -15,9 +14,9 @@ mkdir -p "$OUTDIR"/{refs,reads,tmp}
 cd "$OUTDIR"
 
 # 1. References: one FASTA per genome, records renamed to <genome>_<accession>
-tail -n +2 "$HERE/genomes.tsv" | cut -f2 > tmp/accessions.txt
+tail -n +2 "$IN/genomes.tsv" | cut -f2 > tmp/accessions.txt
 datasets download genome accession --inputfile tmp/accessions.txt --include genome --filename tmp/genomes.zip
-tail -n +2 "$HERE/genomes.tsv" | while IFS=$'\t' read -r genome accession _; do
+tail -n +2 "$IN/genomes.tsv" | while IFS=$'\t' read -r genome accession _; do
     unzip -p tmp/genomes.zip "ncbi_dataset/data/$accession/*_genomic.fna" |
         sed -E "s/^>([^ ]+).*/>${genome}_\1/" > "refs/$genome.fa"
 done
@@ -31,11 +30,11 @@ for f in refs/*.fa; do grep '^>' "$f" | sed "s/^>//; s/$/\t$(basename "$f" .fa)/
 # Per-record coverage table: <sample> column of coverage.tsv x <factor>
 record_cov() {
     awk -F'\t' -v s="$1" -v f="$2" 'NR == 1 { for (i = 2; i <= NF; i++) if ($i == s) c = i }
-        NR == FNR { cov[$1] = $c * f; next } { print $1 "\t" cov[$2] }' "$HERE/coverage.tsv" record_to_genome.tsv
+        NR == FNR { cov[$1] = $c * f; next } { print $1 "\t" cov[$2] }' "$IN/coverage.tsv" record_to_genome.tsv
 }
 
-mean_len=$(seqkit stats -T "$ONT_MODEL" | awk 'NR == 2 { print $7 }')
-samples=$(head -1 "$HERE/coverage.tsv" | cut -f2-)
+mean_len=$(seqkit stats -T "$IN/ont_model.fastq.gz" | awk 'NR == 2 { print $7 }')
+samples=$(head -1 "$IN/coverage.tsv" | cut -f2-)
 for sample in $samples; do
     # 2. Illumina reads (HiSeq error model; SPAdes 4.1.0 hangs in error correction on NovaSeq-model
     # reads from ISS 2.0.1). Single-end tests read only R1, so they get their own set at a higher
@@ -56,7 +55,7 @@ for sample in $samples; do
     record_cov "$sample" "${SCALE[ont]}" > "tmp/$sample.ont.cov"
     n=$(seqkit fx2tab -nil tmp/community.fa | awk -F'\t' -v m="$mean_len" \
         'NR == FNR { cov[$1] = $2; next } { b += $2 * cov[$1] } END { printf "%d", b / m }' "tmp/$sample.ont.cov" -)
-    readfaker -r tmp/community.fa -i "$ONT_MODEL" -a "tmp/$sample.ont.cov" \
+    readfaker -r tmp/community.fa -i "$IN/ont_model.fastq.gz" -a "tmp/$sample.ont.cov" \
         -n "$n" -s "$SEED" --circular -o "tmp/${sample}_ont.fastq"
     gzip -9n < "tmp/${sample}_ont.fastq" > "reads/${sample}_ont.fastq.gz"
 done

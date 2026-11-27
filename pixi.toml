@@ -15,5 +15,5 @@ unzip = "*"
 python = "*"
 
 [tasks]
-generate = "./generate.sh out ont_model.fastq.gz"
-build-cat-db = "./build_cat_db.sh catdb"
+generate = "./scripts/generate.sh results"
+build-cat-db = "./scripts/build_cat_db.sh work/catdb && cp work/catdb/synthetic_cat.tar.gz results/databases/cat/"
