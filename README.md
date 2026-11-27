@@ -44,7 +44,7 @@ Nanopore reads have an `XO:Z:<genome>_<record>:<start>-<end>:<strand>` comment w
 ## How it was generated
 
 Illumina reads are simulated with [InSilicoSeq](https://github.com/HadrienG/InSilicoSeq) (HiSeq error model) and Nanopore reads with [readfaker](https://github.com/dialvarezs/readfaker).
-All tools are pinned in [`pixi.toml`](pixi.toml); readfaker 0.4.0 is not yet in Bioconda, so the `install-readfaker` task builds it from source.
+All tools are pinned in [`pixi.toml`](pixi.toml).
 
 ```bash
 pixi run generate       # ./generate.sh out ont_model.fastq.gz
