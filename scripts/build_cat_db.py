@@ -20,7 +20,7 @@ TAXDUMP_URL = "https://ftp.ncbi.nlm.nih.gov/pub/taxonomy/taxdump.tar.gz"
 EXTRA = ["GCF_000008085.1", "GCF_000819615.1"]
 
 
-def main(work, out, genomes_tsv):
+def main(work: Path, out: Path, genomes_tsv: Path) -> None:
     (work / "input").mkdir(parents=True, exist_ok=True)
     if not (work / "nodes.dmp").exists():
         with tarfile.open(fileobj=io.BytesIO(fetch(TAXDUMP_URL))) as tar:
@@ -90,9 +90,10 @@ def main(work, out, genomes_tsv):
         tar.add(work / "synthetic_cat", arcname="synthetic_cat")
 
 
-def fetch(url):
+def fetch(url: str) -> bytes:
     with urllib.request.urlopen(url) as response:
-        return response.read()
+        data: bytes = response.read()  # urlopen is typed as returning Any
+    return data
 
 
 if __name__ == "__main__":

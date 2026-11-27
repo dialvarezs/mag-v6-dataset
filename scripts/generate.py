@@ -20,7 +20,7 @@ NCBI = "https://api.ncbi.nlm.nih.gov/datasets/v2/genome/accession"
 HOST_URL = "https://raw.githubusercontent.com/nf-core/test-datasets/mag/host_reference/genome.hg38.chr21_10000bp_region.fa"
 
 
-def main(outdir, genomes_tsv, coverage_tsv, model):
+def main(outdir: Path, genomes_tsv: Path, coverage_tsv: Path, model: Path) -> None:
     outdir.mkdir(parents=True, exist_ok=True)
     for d in ("refs", "reads", "tmp"):
         (outdir / d).mkdir(exist_ok=True)
@@ -59,7 +59,7 @@ def main(outdir, genomes_tsv, coverage_tsv, model):
     Path("tmp/community.fa").write_text("\n".join(community) + "\n")
     Path("record_to_genome.tsv").write_text("".join(f"{r}\t{g}\n" for r, g in record_genome.items()))
 
-    def record_coverage(sample, kind):
+    def record_coverage(sample: str, kind: str) -> tuple[str, dict[str, float]]:
         """Per-record coverage table: every record gets its genome's coverage x the read type's factor"""
         path = f"tmp/{sample}.{kind}.cov"
         cov = {r: float(coverage[g][sample]) * SCALE[kind] for r, g in record_genome.items()}
@@ -114,12 +114,13 @@ def main(outdir, genomes_tsv, coverage_tsv, model):
     shutil.rmtree("tmp")
 
 
-def fetch(url):
+def fetch(url: str) -> bytes:
     with urllib.request.urlopen(url) as response:
-        return response.read()
+        data: bytes = response.read()  # urlopen is typed as returning Any
+    return data
 
 
-def rename_records(fasta, prefix):
+def rename_records(fasta: str, prefix: str) -> str:
     """FASTA text with each header reduced to its ID and prefixed: >ID desc -> >prefix_ID"""
     return "".join(
         f">{prefix}_{line[1:].split()[0]}\n" if line.startswith(">") else line
@@ -127,7 +128,7 @@ def rename_records(fasta, prefix):
     )
 
 
-def read_fastq(path):
+def read_fastq(path: Path) -> list[list[str]]:
     """FASTQ records as lists of 4 lines (with newlines)"""
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt") as f:
@@ -135,12 +136,12 @@ def read_fastq(path):
     return [lines[i : i + 4] for i in range(0, len(lines), 4)]
 
 
-def write_gz(path, text):
+def write_gz(path: str, text: str) -> None:
     with gzip.GzipFile(path, "wb", compresslevel=9, mtime=0) as f:
         f.write(text.encode())
 
 
-def shuffle_to_gz(fastq, out):
+def shuffle_to_gz(fastq: str, out: str) -> None:
     """seqkit shuffle, kept because the read order (and so the run halves) depends on its RNG"""
     shuffled = subprocess.run(
         ["seqkit", "shuffle", f"--rand-seed={SEED}", fastq], check=True, capture_output=True, text=True
@@ -148,7 +149,7 @@ def shuffle_to_gz(fastq, out):
     write_gz(out, shuffled)
 
 
-def iss(coverage_file, output):
+def iss(coverage_file: str, output: str) -> None:
     # HiSeq error model: SPAdes 4.1.0 hangs in error correction on NovaSeq-model reads from ISS 2.0.1.
     # --cpus 1: ISS 2.0.1 crashes with --coverage_file and several cpus.
     subprocess.run(
