@@ -19,7 +19,7 @@ There is no archaeon: the GTDB-Tk mock-up database used in the tests has no arch
 A 500 kb region of human chromosome 21 (`host_reference/genome.hg38.chr21_10000bp_region.fa` from the `mag` branch of nf-core/test-datasets) is added at low coverage as host contamination.
 
 Relative coverage of each genome per sample is set in [`input/coverage.tsv`](input/coverage.tsv).
-`generate.sh` scales it per read type: a quarter for paired-end Illumina reads, half for single-end Illumina reads and half for Nanopore reads.
+`generate.py` scales it per read type: a quarter for paired-end Illumina reads, half for single-end Illumina reads and half for Nanopore reads.
 This is the lowest coverage where every binner still produces bins; the assemblies are fragmented, which is fine for testing the pipeline flow.
 Single-end reads are a separate set at twice the paired-end coverage: at a quarter, MaxBin2 finds too few marker genes and stops the run.
 
@@ -30,10 +30,10 @@ Single-end reads are a separate set at twice the paired-end coverage: at a quart
 | **Input**                                        |                                                          |
 | `input/genomes.tsv`                              | Genomes of the community, with their RefSeq accessions   |
 | `input/coverage.tsv`                             | Relative coverage of each genome per sample              |
-| `input/ont_model.fastq.gz`                       | Real Nanopore reads that readfaker learns its model from |
+| `input/ont_model_sup_v5.2.0.fastq.gz`                       | Real Nanopore reads that readfaker learns its model from |
 | **Scripts**                                      |                                                          |
-| `scripts/generate.sh`                            | Downloads the references and simulates the reads         |
-| `scripts/build_cat_db.sh`                        | Builds the CAT_pack database                             |
+| `scripts/generate.py`                            | Downloads the references and simulates the reads         |
+| `scripts/build_cat_db.py`                        | Builds the CAT_pack database                             |
 | **Results**                                      |                                                          |
 | `results/reads/sample{1,2}_R{1,2}.fastq.gz`      | Illumina paired-end reads, 2x126 bp                      |
 | `results/reads/sample{1,2}_se.fastq.gz`          | Illumina single-end reads, 126 bp                        |
@@ -55,17 +55,17 @@ All tools are pinned in [`pixi.toml`](pixi.toml).
 
 ```bash
 pixi run generate       # writes results/, except the CAT_pack database
-pixi run build-cat-db   # builds in work/catdb and copies the tarball to results/databases/cat/
+pixi run build-cat-db   # builds in work/catdb, writes the tarball to results/databases/cat/
 ```
 
-With the same tool versions the output of `generate.sh` is identical, byte for byte.
+With the same tool versions the output of `generate.py` is identical, byte for byte.
 
-readfaker takes read lengths and quality strings from `input/ont_model.fastq.gz`: R10.4.1 reads from a public ONT Open Data POD5 (rapid barcoding kit SQK-RBK114-96, bacterial isolates), basecalled with dorado 2.1.2 and the `dna_r10.4.1_e8.2_400bps_sup@v5.2.0` model:
+readfaker takes read lengths and quality strings from `input/ont_model_sup_v5.2.0.fastq.gz`: R10.4.1 reads from a public ONT Open Data POD5 (rapid barcoding kit SQK-RBK114-96, bacterial isolates), basecalled with dorado 2.1.2 and the `dna_r10.4.1_e8.2_400bps_sup@v5.2.0` model:
 
 ```bash
 curl -O https://ont-open-data.s3.amazonaws.com/nomiss_96BC_P2I_SUP_2026/raw/pod5/PBK98658_853a956f_57f83f46_0.pod5
 dorado basecaller sup --kit-name SQK-RBK114-96 --max-reads 40000 ./ > sup.bam
-samtools fastq -F 0x900 sup.bam | gzip > ont_model.fastq.gz
+samtools fastq -F 0x900 sup.bam | gzip > ont_model_sup_v5.2.0.fastq.gz
 ```
 
 The CAT_pack database holds the proteins of the five genomes plus those of _Nanoarchaeum equitans_ (GCF_000008085.1) and phage phiX174 (GCF_000819615.1), with the NCBI taxonomy cut down to their lineages.

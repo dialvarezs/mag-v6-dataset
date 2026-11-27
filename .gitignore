@@ -1,3 +1,4 @@
 .pixi/
 work/
 results/tmp/
+__pycache__/
