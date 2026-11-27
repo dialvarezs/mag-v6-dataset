@@ -20,59 +20,6 @@ NCBI = "https://api.ncbi.nlm.nih.gov/datasets/v2/genome/accession"
 HOST_URL = "https://raw.githubusercontent.com/nf-core/test-datasets/mag/host_reference/genome.hg38.chr21_10000bp_region.fa"
 
 
-def fetch(url):
-    with urllib.request.urlopen(url) as response:
-        return response.read()
-
-
-def rename_records(fasta, prefix):
-    """FASTA text with each header reduced to its ID and prefixed: >ID desc -> >prefix_ID"""
-    return "".join(
-        f">{prefix}_{line[1:].split()[0]}\n" if line.startswith(">") else line
-        for line in fasta.splitlines(keepends=True)
-    )
-
-
-def read_fastq(path):
-    """FASTQ records as lists of 4 lines (with newlines)"""
-    opener = gzip.open if path.suffix == ".gz" else open
-    with opener(path, "rt") as f:
-        lines = f.readlines()
-    return [lines[i : i + 4] for i in range(0, len(lines), 4)]
-
-
-def write_gz(path, text):
-    with gzip.GzipFile(path, "wb", compresslevel=9, mtime=0) as f:
-        f.write(text.encode())
-
-
-def shuffle_to_gz(fastq, out):
-    """seqkit shuffle, kept because the read order (and so the run halves) depends on its RNG"""
-    shuffled = subprocess.run(
-        ["seqkit", "shuffle", f"--rand-seed={SEED}", fastq], check=True, capture_output=True, text=True
-    ).stdout
-    write_gz(out, shuffled)
-
-
-def iss(coverage_file, output):
-    # HiSeq error model: SPAdes 4.1.0 hangs in error correction on NovaSeq-model reads from ISS 2.0.1.
-    # --cpus 1: ISS 2.0.1 crashes with --coverage_file and several cpus.
-    subprocess.run(
-        [
-            "iss",
-            "generate",
-            "--genomes=tmp/community.fa",
-            f"--coverage_file={coverage_file}",
-            "--model=hiseq",
-            f"--seed={SEED}",
-            "--cpus=1",
-            f"--output={output}",
-            "--quiet",
-        ],
-        check=True,
-    )
-
-
 def main(outdir, genomes_tsv, coverage_tsv, model):
     outdir.mkdir(parents=True, exist_ok=True)
     for d in ("refs", "reads", "tmp"):
@@ -165,6 +112,59 @@ def main(outdir, genomes_tsv, coverage_tsv, model):
         )
     )
     shutil.rmtree("tmp")
+
+
+def fetch(url):
+    with urllib.request.urlopen(url) as response:
+        return response.read()
+
+
+def rename_records(fasta, prefix):
+    """FASTA text with each header reduced to its ID and prefixed: >ID desc -> >prefix_ID"""
+    return "".join(
+        f">{prefix}_{line[1:].split()[0]}\n" if line.startswith(">") else line
+        for line in fasta.splitlines(keepends=True)
+    )
+
+
+def read_fastq(path):
+    """FASTQ records as lists of 4 lines (with newlines)"""
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rt") as f:
+        lines = f.readlines()
+    return [lines[i : i + 4] for i in range(0, len(lines), 4)]
+
+
+def write_gz(path, text):
+    with gzip.GzipFile(path, "wb", compresslevel=9, mtime=0) as f:
+        f.write(text.encode())
+
+
+def shuffle_to_gz(fastq, out):
+    """seqkit shuffle, kept because the read order (and so the run halves) depends on its RNG"""
+    shuffled = subprocess.run(
+        ["seqkit", "shuffle", f"--rand-seed={SEED}", fastq], check=True, capture_output=True, text=True
+    ).stdout
+    write_gz(out, shuffled)
+
+
+def iss(coverage_file, output):
+    # HiSeq error model: SPAdes 4.1.0 hangs in error correction on NovaSeq-model reads from ISS 2.0.1.
+    # --cpus 1: ISS 2.0.1 crashes with --coverage_file and several cpus.
+    subprocess.run(
+        [
+            "iss",
+            "generate",
+            "--genomes=tmp/community.fa",
+            f"--coverage_file={coverage_file}",
+            "--model=hiseq",
+            f"--seed={SEED}",
+            "--cpus=1",
+            f"--output={output}",
+            "--quiet",
+        ],
+        check=True,
+    )
 
 
 if __name__ == "__main__":
