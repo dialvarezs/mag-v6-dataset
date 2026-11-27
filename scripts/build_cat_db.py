@@ -31,7 +31,7 @@ def main(work: Path, out: Path, genomes_tsv: Path) -> None:
     # Proteins of each genome; every protein is assigned to its genome's taxid
     with open(genomes_tsv) as f:
         accessions = [row["accession"] for row in csv.DictReader(f, delimiter="\t")] + EXTRA
-    proteins, acc2taxid = [], ["accession\taccession.version\ttaxid\tgi\n"]
+    proteins, acc2taxid = [], [("accession", "accession.version", "taxid", "gi")]
     for accession in accessions:
         taxid = str(
             json.loads(fetch(f"{NCBI}/{accession}/dataset_report"))["reports"][0]["organism"]["tax_id"]
@@ -45,10 +45,11 @@ def main(work: Path, out: Path, genomes_tsv: Path) -> None:
             if line.startswith(">"):
                 protein = line[1:].split()[0]
                 line = f">{protein}\n"
-                acc2taxid.append(f"{protein.split('.')[0]}\t{protein}\t{taxid}\t0\n")
+                acc2taxid.append((protein.split(".")[0], protein, taxid, "0"))
             proteins.append(line)
     (work / "input/proteins.faa").write_text("".join(proteins))
-    (work / "input/prot.accession2taxid").write_text("".join(acc2taxid))
+    with open(work / "input/prot.accession2taxid", "w", newline="") as f:
+        csv.writer(f, delimiter="\t", lineterminator="\n").writerows(acc2taxid)
 
     # Keep only the taxonomy nodes on the lineages of the genomes
     parent, rows = {}, {}
@@ -56,7 +57,7 @@ def main(work: Path, out: Path, genomes_tsv: Path) -> None:
         fields = line.split("\t|\t")
         parent[fields[0]], rows[fields[0]] = fields[1], line
     keep = set()
-    for taxid in {line.split("\t")[2] for line in acc2taxid[1:]}:
+    for taxid in {row[2] for row in acc2taxid[1:]}:
         while taxid not in keep:
             keep.add(taxid)
             taxid = parent[taxid]

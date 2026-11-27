@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import urllib.request
 import zipfile
+from collections.abc import Iterable
 from pathlib import Path
 
 SEED = 1
@@ -24,10 +25,12 @@ def main(outdir: Path, genomes_tsv: Path, coverage_tsv: Path, model: Path) -> No
     outdir.mkdir(parents=True, exist_ok=True)
     for d in ("refs", "reads", "tmp"):
         (outdir / d).mkdir(exist_ok=True)
+
     with open(genomes_tsv) as f:
         genomes = {row["genome"]: row["accession"] for row in csv.DictReader(f, delimiter="\t")}
     with open(coverage_tsv) as f:
         coverage = {row.pop("genome"): row for row in csv.DictReader(f, delimiter="\t")}
+
     samples = list(next(iter(coverage.values())))
     os.chdir(outdir)
 
@@ -57,13 +60,13 @@ def main(outdir: Path, genomes_tsv: Path, coverage_tsv: Path, model: Path) -> No
                 record_length[record] += len(line)
                 community.append("".join(b if b in "ACGTN" else "N" for b in line.upper()))
     Path("tmp/community.fa").write_text("\n".join(community) + "\n")
-    Path("record_to_genome.tsv").write_text("".join(f"{r}\t{g}\n" for r, g in record_genome.items()))
+    write_tsv("record_to_genome.tsv", record_genome.items())
 
     def record_coverage(sample: str, kind: str) -> tuple[str, dict[str, float]]:
         """Per-record coverage table: every record gets its genome's coverage x the read type's factor"""
         path = f"tmp/{sample}.{kind}.cov"
         cov = {r: float(coverage[g][sample]) * SCALE[kind] for r, g in record_genome.items()}
-        Path(path).write_text("".join(f"{r}\t{c:g}\n" for r, c in cov.items()))
+        write_tsv(path, ((r, f"{c:g}") for r, c in cov.items()))
         return path, cov
 
     reads = read_fastq(model)
@@ -114,7 +117,25 @@ def main(outdir: Path, genomes_tsv: Path, coverage_tsv: Path, model: Path) -> No
     shutil.rmtree("tmp")
 
 
+def download_references(genomes_tsv: Path, outdir: Path) -> None:
+    with open(genomes_tsv) as f:
+        genomes = {row["genome"]: row["accession"] for row in csv.DictReader(f, delimiter="\t")}
+
+    for genome, accession in genomes.items():
+        archive = zipfile.ZipFile(
+            io.BytesIO(fetch(f"{NCBI}/{accession}/download?include_annotation_type=GENOME_FASTA"))
+        )
+        [member] = [
+            n
+            for n in archive.namelist()
+            if n.startswith(f"ncbi_dataset/data/{accession}/") and n.endswith("_genomic.fna")
+        ]
+        (outdir / f"refs/{genome}.fa").write_text(rename_records(archive.read(member).decode(), genome))
+    (outdir / "refs/host.fa").write_text(rename_records(fetch(HOST_URL).decode(), "host"))
+
+
 def fetch(url: str) -> bytes:
+    """Fetch a URL and return its bytes"""
     with urllib.request.urlopen(url) as response:
         data: bytes = response.read()  # urlopen is typed as returning Any
     return data
@@ -134,6 +155,11 @@ def read_fastq(path: Path) -> list[list[str]]:
     with opener(path, "rt") as f:
         lines = f.readlines()
     return [lines[i : i + 4] for i in range(0, len(lines), 4)]
+
+
+def write_tsv(path: str, rows: Iterable[Iterable[str]]) -> None:
+    with open(path, "w", newline="") as f:
+        csv.writer(f, delimiter="\t", lineterminator="\n").writerows(rows)
 
 
 def write_gz(path: str, text: str) -> None:
