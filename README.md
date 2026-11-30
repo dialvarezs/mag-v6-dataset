@@ -35,7 +35,7 @@ The other genomes in those reads are modern, so tools such as pydamage have dama
 | **Input**                                        |                                                          |
 | `input/genomes.tsv`                              | Genomes of the community, with their RefSeq accessions   |
 | `input/coverage.tsv`                             | Relative coverage of each genome per sample              |
-| `input/ont_model_sup_v5.2.0.fastq.gz`                       | Real Nanopore reads that readfaker learns its model from |
+| `input/ont_model_sup_v5.2.0.fastq.gz`            | Real Nanopore reads that readfaker learns its model from |
 | **Scripts**                                      |                                                          |
 | `scripts/generate.py`                            | Downloads the references and simulates the reads         |
 | `scripts/build_cat_db.py`                        | Builds the CAT_pack database                             |
