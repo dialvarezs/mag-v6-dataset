@@ -26,7 +26,9 @@ from Bio.SeqRecord import SeqRecord
 
 SEED = 1
 # Mean coverage of each read type = coverage.tsv x this factor
-SCALE = {"paired": 0.25, "single": 0.5, "ont": 0.5}
+SCALE = {"paired": 0.25, "single": 0.5, "ont": 0.5, "ancient": 1.0}
+# Genome whose single-end reads are simulated as ancient DNA (short, deaminated fragments)
+ANCIENT = "rickettsia"
 NCBI = "https://api.ncbi.nlm.nih.gov/datasets/v2/genome/accession"
 HOST_URL = "https://raw.githubusercontent.com/nf-core/test-datasets/mag/host_reference/genome.hg38.chr21_10000bp_region.fa"
 
@@ -63,11 +65,18 @@ def main(outdir: Path, genomes_tsv: Path, coverage_tsv: Path, model: Path) -> No
         # Illumina reads. Single-end tests read only R1, so they get their own set at a higher coverage.
         # ISS writes reads grouped by record, so shuffle both mates with the same seed.
         paired_cov, _ = record_coverage(record_genome, coverage, sample, "paired", tmp)
-        single_cov, _ = record_coverage(record_genome, coverage, sample, "single", tmp)
+        modern = {r: g for r, g in record_genome.items() if g != ANCIENT}
+        single_cov, _ = record_coverage(modern, coverage, sample, "single", tmp)
         iss(community_fa, paired_cov, tmp / sample)
         iss(community_fa, single_cov, tmp / f"{sample}_single")
         for r in (1, 2):
             shuffle_to_gz(tmp / f"{sample}_R{r}.fastq", reads_dir / f"{sample}_R{r}.fastq.gz")
+        ancient_length = sum(length for r, length in record_length.items() if record_genome[r] == ANCIENT)
+        n = int(
+            float(coverage[ANCIENT][sample]) * SCALE["ancient"] * ancient_length / 57
+        )  # mean fragment length
+        with open(tmp / f"{sample}_single_R1.fastq", "a") as f:
+            f.write(ancient_reads(refs / f"{ANCIENT}.fa", n, tmp))
         shuffle_to_gz(tmp / f"{sample}_single_R1.fastq", reads_dir / f"{sample}_se.fastq.gz")
 
         # Nanopore reads.
@@ -158,6 +167,42 @@ def readfaker(reference: Path, model: Path, abundance_file: Path, num_reads: int
         ],
         check=True,
     )
+
+
+def ancient_reads(reference: Path, n: int, tmp: Path) -> str:
+    """n deaminated aDNA fragments (gargammel, log-normal lengths with median 55 bp) as FASTQ"""
+    # fragSim needs a .fai index; make it on a copy so refs/ stays clean
+    reference = Path(shutil.copy(reference, tmp / "ancient.fa"))
+    subprocess.run(["samtools", "faidx", reference], check=True)
+    frags = subprocess.run(
+        [
+            "fragSim",
+            "-n",
+            str(n),
+            "--loc",
+            "4.0",
+            "--scale",
+            "0.3",
+            "-m",
+            "30",
+            "--seed",
+            str(SEED),
+            reference,
+        ],
+        check=True,
+        capture_output=True,
+    ).stdout
+    deam = subprocess.run(
+        ["deamSim", "-damage", "0.03,0.4,0.01,0.3", "--seed", str(SEED), "/dev/stdin"],
+        input=frags,
+        check=True,
+        capture_output=True,
+    ).stdout.decode()
+    records = list(SeqIO.parse(io.StringIO(deam), "fasta"))
+    for i, r in enumerate(records):
+        r.id, r.description = f"{ANCIENT}_ancient_{i}", ""
+        r.letter_annotations["phred_quality"] = [37] * len(r)
+    return "".join(r.format("fastq") for r in records)
 
 
 def fetch(url: str) -> bytes:
